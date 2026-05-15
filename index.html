@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Python Backend Demo</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #f2f4f7;
+      color: #172033;
+    }
+
+    main {
+      width: min(720px, calc(100% - 32px));
+      display: grid;
+      gap: 16px;
+    }
+
+    section {
+      background: #ffffff;
+      border: 1px solid #d9dee8;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 12px 30px rgba(18, 31, 53, 0.08);
+    }
+
+    h1,
+    h2 {
+      margin: 0 0 12px;
+    }
+
+    label {
+      display: grid;
+      gap: 8px;
+      font-weight: 700;
+    }
+
+    textarea,
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #c9d1df;
+      border-radius: 6px;
+      padding: 10px;
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      border-radius: 6px;
+      padding: 10px 14px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      background: #1f6feb;
+      color: #ffffff;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    output {
+      display: block;
+      min-height: 24px;
+      margin-top: 12px;
+      font-family: Consolas, Monaco, monospace;
+      white-space: pre-wrap;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      body {
+        background: #111827;
+        color: #f8fafc;
+      }
+
+      section {
+        background: #1f2937;
+        border-color: #374151;
+      }
+
+      textarea,
+      input {
+        background: #111827;
+        border-color: #4b5563;
+        color: #f8fafc;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section>
+      <h1>Backend server</h1>
+      <label>
+        POST сообщение
+        <textarea id="postMessage" rows="3">Привет через POST</textarea>
+      </label>
+      <div class="row">
+        <button id="sendPost">Отправить POST</button>
+      </div>
+      <output id="postResult"></output>
+    </section>
+
+    <section>
+      <h2>WebSocket</h2>
+      <label>
+        WebSocket сообщение
+        <input id="wsMessage" value="Привет через WebSocket">
+      </label>
+      <div class="row">
+        <button id="connectWs">Подключиться</button>
+        <button id="sendWs">Отправить</button>
+        <button id="closeWs">Закрыть</button>
+      </div>
+      <output id="wsResult">Не подключено</output>
+    </section>
+  </main>
+
+  <script>
+    const postMessage = document.querySelector("#postMessage");
+    const postResult = document.querySelector("#postResult");
+    const wsMessage = document.querySelector("#wsMessage");
+    const wsResult = document.querySelector("#wsResult");
+    let socket = null;
+
+    document.querySelector("#sendPost").addEventListener("click", async () => {
+      postResult.textContent = "Отправка...";
+
+      const response = await fetch("/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8"
+        },
+        body: postMessage.value
+      });
+
+      postResult.textContent = JSON.stringify(await response.json(), null, 2);
+    });
+
+    document.querySelector("#connectWs").addEventListener("click", () => {
+      const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      socket = new WebSocket(`${protocol}//${location.host}/ws`);
+      wsResult.textContent = "Подключение...";
+
+      socket.addEventListener("open", () => {
+        wsResult.textContent = "Подключено";
+      });
+
+      socket.addEventListener("message", (event) => {
+        wsResult.textContent = `Ответ сервера: ${event.data}`;
+      });
+
+      socket.addEventListener("close", () => {
+        wsResult.textContent = "Соединение закрыто";
+      });
+
+      socket.addEventListener("error", () => {
+        wsResult.textContent = "Ошибка WebSocket";
+      });
+    });
+
+    document.querySelector("#sendWs").addEventListener("click", () => {
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        wsResult.textContent = "Сначала подключитесь к WebSocket";
+        return;
+      }
+
+      socket.send(wsMessage.value);
+    });
+
+    document.querySelector("#closeWs").addEventListener("click", () => {
+      if (socket) {
+        socket.close();
+      }
+    });
+  </script>
+</body>
+</html>
